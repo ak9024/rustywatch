@@ -30,7 +30,7 @@ Gates that CI enforces (all must pass):
 ```shell
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings   # warnings are errors
-cargo test --locked --all-targets                    # ubuntu-latest + macos-14
+cargo test --locked --all-targets                    # ubuntu-latest + macos-26
 cargo test --locked --doc
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked
 cargo +1.85.0 check --locked --all-targets           # MSRV, matches Cargo.toml rust-version
