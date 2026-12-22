@@ -10,10 +10,46 @@ use std::collections::HashMap;
 use std::env;
 use std::path::Path;
 use std::process::Child;
+use sysinfo::{Pid, System};
+use tokio::sync::watch;
+
+/// Kills `root` and everything it started. Commands run through a shell, so
+/// killing only the direct child would leave the real process running.
+// shortcut: a process whose parent already exited is not found, use process groups if that matters
+fn kill_tree(root: u32) {
+    let mut system = System::new();
+    system.refresh_processes();
+
+    let mut tree = vec![Pid::from_u32(root)];
+    let mut next = 0;
+    while next < tree.len() {
+        let parent = tree[next];
+        tree.extend(
+            system
+                .processes()
+                .iter()
+                .filter(|(_, process)| process.parent() == Some(parent))
+                .map(|(pid, _)| *pid),
+        );
+        next += 1;
+    }
+
+    // Parents first, so a supervisor cannot respawn a child we just killed.
+    for process in tree.iter().filter_map(|pid| system.process(*pid)) {
+        process.kill();
+    }
+}
 
 /// Execute commands based on CommandType
 /// Commands are executed in the specified working directory
-async fn execute_commands(cmd: &CommandType, env_vars: &HashMap<String, String>, work_dir: &str) {
+///
+/// A message on `stop` kills the commands that are still running.
+async fn execute_commands(
+    cmd: &CommandType,
+    env_vars: &HashMap<String, String>,
+    work_dir: &str,
+    stop: &watch::Receiver<()>,
+) {
     let tasks: Vec<_> = cmd
         .iter()
         .filter(|c| !c.trim().is_empty())
@@ -21,10 +57,24 @@ async fn execute_commands(cmd: &CommandType, env_vars: &HashMap<String, String>,
             let c = c.to_string();
             let env_vars = env_vars.clone();
             let work_dir = work_dir.to_string();
+            let mut stop = stop.clone();
             async move {
                 match exec(&c, &env_vars, &work_dir).await {
                     Ok(child) => {
-                        if let Err(e) = buf_reader_async(child).await {
+                        let pid = child.id();
+                        let output = buf_reader_async(child);
+                        tokio::pin!(output);
+
+                        let result = tokio::select! {
+                            result = &mut output => result,
+                            Ok(()) = stop.changed() => {
+                                if let Some(pid) = pid {
+                                    kill_tree(pid);
+                                }
+                                output.await
+                            }
+                        };
+                        if let Err(e) = result {
                             error!("Failed to read command output: {}", e);
                         }
                     }
@@ -68,10 +118,14 @@ pub fn resolve_bin_path(bin_path: &str, work_dir: &str) -> String {
 ///
 /// `running_binary` is updated in place: it holds the newly spawned child, or
 /// `None` when the workspace has no binary or the build did not produce one.
+///
+/// A message on `stop` kills the commands that are still running, which lets
+/// this return even if one of them never exits by itself.
 pub async fn reload(
     running_binary: &mut Option<Child>,
     workspace: &Workspace,
     env_vars: &HashMap<String, String>,
+    stop: &watch::Receiver<()>,
 ) {
     let work_dir = workspace.dir.as_str();
 
@@ -84,7 +138,7 @@ pub async fn reload(
     }
 
     let Some(bin_path) = workspace.bin_path.as_deref() else {
-        execute_commands(&workspace.cmd, env_vars, work_dir).await;
+        execute_commands(&workspace.cmd, env_vars, work_dir, stop).await;
         return;
     };
 
@@ -96,7 +150,7 @@ pub async fn reload(
     }
 
     if !exists(&absolute_bin_path) {
-        execute_commands(&workspace.cmd, env_vars, work_dir).await;
+        execute_commands(&workspace.cmd, env_vars, work_dir, stop).await;
     }
 
     // Prevent restart in test environment
@@ -137,7 +191,13 @@ mod tests {
         let workspace = Workspace::new(".").cmd("echo test");
         let env_vars = HashMap::new();
 
-        reload(&mut running_binary, &workspace, &env_vars).await;
+        reload(
+            &mut running_binary,
+            &workspace,
+            &env_vars,
+            &watch::channel(()).1,
+        )
+        .await;
         assert!(running_binary.is_none());
     }
 
@@ -150,7 +210,13 @@ mod tests {
             .bin_arg(["arg1", "arg2"]);
         let env_vars = HashMap::new();
 
-        reload(&mut running_binary, &workspace, &env_vars).await;
+        reload(
+            &mut running_binary,
+            &workspace,
+            &env_vars,
+            &watch::channel(()).1,
+        )
+        .await;
         assert!(running_binary.is_some());
     }
 
@@ -160,7 +226,13 @@ mod tests {
         let workspace = Workspace::new(".").cmds(["echo first", "echo second", "echo third"]);
         let env_vars = HashMap::new();
 
-        reload(&mut running_binary, &workspace, &env_vars).await;
+        reload(
+            &mut running_binary,
+            &workspace,
+            &env_vars,
+            &watch::channel(()).1,
+        )
+        .await;
         assert!(running_binary.is_none());
     }
 
@@ -170,7 +242,13 @@ mod tests {
         let workspace = Workspace::new(".");
         let env_vars = HashMap::new();
 
-        reload(&mut running_binary, &workspace, &env_vars).await;
+        reload(
+            &mut running_binary,
+            &workspace,
+            &env_vars,
+            &watch::channel(()).1,
+        )
+        .await;
         assert!(running_binary.is_none());
     }
 

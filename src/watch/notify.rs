@@ -42,10 +42,16 @@ pub async fn watch(workspace: Workspace, debounce: DebouncerConfig) -> Result<()
 
     // Create reload controller for non-blocking reloads.
     // The workspace `dir` doubles as the working directory for every command.
+    let has_binary = workspace.bin_path.is_some();
     let controller = ReloadController::new(workspace, env_vars);
 
-    // Initial reload (blocking for startup)
-    controller.initial_reload().await;
+    if has_binary {
+        // Initial reload (blocking for startup)
+        controller.initial_reload().await;
+    } else {
+        // The command may never exit, so waiting for it would mean never watching.
+        controller.request_reload().await;
+    }
 
     // Create debouncer for batching file changes
     let (debouncer, mut debounce_rx) = Debouncer::new(debounce);
