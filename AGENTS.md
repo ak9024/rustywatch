@@ -4,7 +4,7 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## What this is
 
-RustyWatch is a single-binary CLI (crate `rustywatch`, MSRV 1.81.0) that provides live reloading for any
+RustyWatch is a single-binary CLI (crate `rustywatch`, MSRV 1.85.0) that provides live reloading for any
 language. It watches one or more workspace directories, re-runs build/run commands on change, and
 optionally restarts a compiled binary. Also ships a `--monitor` ratatui TUI dashboard.
 
@@ -109,9 +109,9 @@ previous child, deletes `bin_path`, runs the command(s), then respawns the binar
   is the workspace `dir`. Configs must **not** prefix commands with `cd`.
 - **`bin_path`**: absolute paths are used as-is; relative paths resolve to `cwd + dir + bin_path`
   (see `reload.rs`), i.e. relative to the workspace, not to the process CWD.
-- **`env_file`**: a leading `/` means "relative to the project root" (the slash is stripped, it is *not*
-  a filesystem-absolute path); anything else is relative to the workspace `dir`
-  (`Workspace::env_vars`).
+- **`env_file`**: a leading `/` means "relative to the directory rustywatch is started from", normally the
+  project root (the slash is stripped, it is *not* a filesystem-absolute path); anything else is relative
+  to the workspace `dir` (`Workspace::env_vars`).
 
 ### Config (`src/config/schema.rs`)
 
