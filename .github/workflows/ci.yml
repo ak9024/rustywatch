@@ -93,13 +93,13 @@ jobs:
               ALL_FEATURES: false,
             }
           - {
-              OS: macos-14,
+              OS: macos-26,
               TOOLCHAIN: stable,
               TARGET: x86_64-apple-darwin,
               ALL_FEATURES: false,
             }
           - {
-              OS: macos-14,
+              OS: macos-26,
               TOOLCHAIN: stable,
               TARGET: aarch64-apple-darwin,
               ALL_FEATURES: false,
@@ -147,7 +147,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        OS: [ubuntu-latest, macos-14]
+        OS: [ubuntu-latest, macos-26]
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
