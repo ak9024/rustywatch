@@ -33,7 +33,6 @@ pub fn restart(
 mod tests {
     use super::*;
     use std::fs::File;
-    use std::io::Write;
     use tempfile::tempdir;
 
     #[test]
@@ -58,27 +57,11 @@ mod tests {
 
     #[test]
     fn test_restart() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("test_binary");
-        File::create(&file_path)
-            .unwrap()
-            .write_all(b"#!/bin/sh\necho 'Test'")
-            .unwrap();
+        // Run an existing binary: executing a file this test just wrote can fail with
+        // ETXTBSY when a parallel test forks while the file is still open for writing.
+        let args = vec!["Test".to_string()];
+        let mut child = restart("/bin/echo", Some(&args), &HashMap::new(), ".").unwrap();
 
-        std::fs::set_permissions(
-            &file_path,
-            std::os::unix::fs::PermissionsExt::from_mode(0o755),
-        )
-        .unwrap();
-
-        let env_vars = HashMap::new();
-        let result = restart(file_path.to_str().unwrap(), None, &env_vars, ".");
-        assert!(result.is_ok());
-
-        let mut child = result.unwrap();
-        assert!(child.id() > 0);
-
-        // Reap the child so it doesn't linger as a zombie process.
-        let _ = child.wait();
+        assert!(child.wait().unwrap().success());
     }
 }
