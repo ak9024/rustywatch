@@ -103,6 +103,11 @@ At most one reload runs and at most one is queued; bursts collapse into a single
 work happens in `watch::reload::reload(&mut running_binary, &workspace, &env_vars)`, which kills the
 previous child, deletes `bin_path`, runs the command(s), then respawns the binary.
 
+Without a `bin_path` the command may be the server itself and never exit, so the first run does not block
+the watcher, and a change kills the running command(s) with their child processes before the queued reload
+starts. With a `bin_path` the command is a build: the first one finishes before watching starts, and later
+ones are never interrupted.
+
 ### Path and environment resolution (easy to get wrong)
 
 - **Working directory**: every command and binary spawn uses `.current_dir(work_dir)` where `work_dir`

@@ -42,10 +42,13 @@ pub async fn watch(workspace: Workspace, debounce: DebouncerConfig) -> Result<()
 
     // Create reload controller for non-blocking reloads.
     // The workspace `dir` doubles as the working directory for every command.
+    let has_binary = workspace.bin_path.is_some();
     let controller = ReloadController::new(workspace, env_vars);
 
-    // Initial reload (blocking for startup)
-    controller.initial_reload().await;
+    if has_binary {
+        // Initial reload (blocking for startup)
+        controller.initial_reload().await;
+    }
 
     // Create debouncer for batching file changes
     let (debouncer, mut debounce_rx) = Debouncer::new(debounce);
@@ -85,6 +88,12 @@ pub async fn watch(workspace: Workspace, debounce: DebouncerConfig) -> Result<()
     // Listen to the directory with recursive mode
     watcher.watch(dir.as_ref(), RecursiveMode::Recursive)?;
     info!("Watching directory: {:?}", dir);
+
+    if !has_binary {
+        // The command may never exit, so waiting for it would mean never watching.
+        // Started only now: if the watcher failed, nothing is left running.
+        controller.request_reload().await;
+    }
 
     // In testing env, skip the blocking event loop and return cleanly. Using
     // `process::exit` here would terminate the entire test binary mid-run,

@@ -121,6 +121,10 @@ workspaces:
 - **`env_file` with a leading `/` means "relative to the project root"** — the
   slash is stripped, it is not a filesystem-absolute path. Anything else is
   relative to the workspace `dir`.
+- **Without a `bin_path`, a change kills the running command and starts it again.**
+  This is what restarts `npm start`. A server with its own hot reload is
+  restarted too, so leave it out of the config if you don't want that. With a
+  `bin_path`, a running build is left to finish.
 - **Only data-modification events trigger a reload.** Creating, deleting or
   renaming a file does not.
 - **The config file wins over CLI flags.** If `rustywatch.yaml` (or whatever

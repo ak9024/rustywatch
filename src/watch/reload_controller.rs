@@ -4,7 +4,7 @@ use log::info;
 use std::collections::HashMap;
 use std::process::Child;
 use std::sync::Arc;
-use tokio::sync::Mutex;
+use tokio::sync::{watch, Mutex};
 
 /// Where a workspace is in the reload cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +24,8 @@ pub struct ReloadController {
     running_binary: Arc<Mutex<Option<Child>>>,
     workspace: Arc<Workspace>,
     env_vars: Arc<HashMap<String, String>>,
+    /// Tells the reload in flight to kill the commands it is waiting for.
+    stop: Arc<watch::Sender<()>>,
 }
 
 impl ReloadController {
@@ -35,6 +37,7 @@ impl ReloadController {
             running_binary: Arc::new(Mutex::new(None)),
             workspace: Arc::new(workspace),
             env_vars: Arc::new(env_vars),
+            stop: Arc::new(watch::channel(()).0),
         }
     }
 
@@ -44,31 +47,42 @@ impl ReloadController {
         match *state {
             ReloadState::Idle => {
                 *state = ReloadState::Reloading;
+                // Subscribed under the lock, so no later stop can be missed.
+                let stop_signal = self.stop.subscribe();
                 drop(state);
-                self.spawn_reload();
+                self.spawn_reload(stop_signal);
             }
             ReloadState::Reloading => {
                 *state = ReloadState::PendingReload;
                 info!("Reload already in progress, queuing next reload");
+                self.stop_commands();
             }
-            ReloadState::PendingReload => {
-                // Already pending, no action needed
-            }
+            ReloadState::PendingReload => self.stop_commands(),
         }
     }
 
-    fn spawn_reload(&self) {
+    /// Kills the running commands so the queued reload can start. Without a
+    /// `bin_path` the command may be the server itself and never exit. With one
+    /// it is a build, which is left to finish.
+    fn stop_commands(&self) {
+        if self.workspace.bin_path.is_none() {
+            self.stop.send_replace(());
+        }
+    }
+
+    fn spawn_reload(&self, mut stop_signal: watch::Receiver<()>) {
         let state = Arc::clone(&self.state);
         let running_binary = Arc::clone(&self.running_binary);
         let workspace = Arc::clone(&self.workspace);
         let env_vars = Arc::clone(&self.env_vars);
+        let stop = Arc::clone(&self.stop);
 
         tokio::spawn(async move {
             loop {
                 // Perform the actual reload
                 {
                     let mut binary = running_binary.lock().await;
-                    reload(&mut binary, &workspace, &env_vars).await;
+                    reload(&mut binary, &workspace, &env_vars, &stop_signal).await;
                 }
 
                 // Check if another reload was requested
@@ -76,6 +90,7 @@ impl ReloadController {
                 match *current_state {
                     ReloadState::PendingReload => {
                         *current_state = ReloadState::Reloading;
+                        stop_signal = stop.subscribe();
                         info!("Processing queued reload");
                         // Continue loop to perform another reload
                     }
@@ -91,7 +106,13 @@ impl ReloadController {
     /// Perform initial reload (blocking for startup)
     pub async fn initial_reload(&self) {
         let mut binary = self.running_binary.lock().await;
-        reload(&mut binary, &self.workspace, &self.env_vars).await;
+        reload(
+            &mut binary,
+            &self.workspace,
+            &self.env_vars,
+            &self.stop.subscribe(),
+        )
+        .await;
     }
 
     /// Get current state
