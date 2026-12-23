@@ -5,17 +5,22 @@ use crate::{
 use binary::{exists, remove, restart};
 use command::{buf_reader_async, exec};
 use futures::future::join_all;
-use log::{error, info};
+use log::{error, info, warn};
 use std::collections::HashMap;
 use std::env;
 use std::path::Path;
 use std::process::Child;
+use std::time::Duration;
 use sysinfo::{Pid, System};
-use tokio::sync::watch;
+use tokio::{sync::watch, time::timeout};
+
+/// How long to wait for the output of a killed command to end.
+const STOP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Kills `root` and everything it started. Commands run through a shell, so
 /// killing only the direct child would leave the real process running.
-// shortcut: a process whose parent already exited is not found, use process groups if that matters
+// shortcut: a process whose parent already exited is not found and keeps running. Process groups would
+// find it, but then Ctrl-C in the terminal no longer reaches the commands.
 fn kill_tree(root: u32) {
     let mut system = System::new();
     system.refresh_processes();
@@ -71,7 +76,15 @@ async fn execute_commands(
                                 if let Some(pid) = pid {
                                     kill_tree(pid);
                                 }
-                                output.await
+                                // A survivor can hold the pipes open forever, which would
+                                // block every later reload.
+                                match timeout(STOP_TIMEOUT, output).await {
+                                    Ok(result) => result,
+                                    Err(_) => {
+                                        warn!("`{}` left a process running in the background", c);
+                                        Ok(())
+                                    }
+                                }
                             }
                         };
                         if let Err(e) = result {

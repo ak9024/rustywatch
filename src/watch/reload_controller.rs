@@ -47,8 +47,10 @@ impl ReloadController {
         match *state {
             ReloadState::Idle => {
                 *state = ReloadState::Reloading;
+                // Subscribed under the lock, so no later stop can be missed.
+                let stop_signal = self.stop.subscribe();
                 drop(state);
-                self.spawn_reload();
+                self.spawn_reload(stop_signal);
             }
             ReloadState::Reloading => {
                 *state = ReloadState::PendingReload;
@@ -68,7 +70,7 @@ impl ReloadController {
         }
     }
 
-    fn spawn_reload(&self) {
+    fn spawn_reload(&self, mut stop_signal: watch::Receiver<()>) {
         let state = Arc::clone(&self.state);
         let running_binary = Arc::clone(&self.running_binary);
         let workspace = Arc::clone(&self.workspace);
@@ -80,7 +82,7 @@ impl ReloadController {
                 // Perform the actual reload
                 {
                     let mut binary = running_binary.lock().await;
-                    reload(&mut binary, &workspace, &env_vars, &stop.subscribe()).await;
+                    reload(&mut binary, &workspace, &env_vars, &stop_signal).await;
                 }
 
                 // Check if another reload was requested
@@ -88,6 +90,7 @@ impl ReloadController {
                 match *current_state {
                     ReloadState::PendingReload => {
                         *current_state = ReloadState::Reloading;
+                        stop_signal = stop.subscribe();
                         info!("Processing queued reload");
                         // Continue loop to perform another reload
                     }
