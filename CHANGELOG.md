@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file.
 - Improve bin_path resolution to be relative to workspace directory (#55)
 - Stop process::exit from truncating the test suite; docs, lint & fmt cleanup (#57)
 - Watch workspaces whose command never exits (#63)
+- Update crossbeam-channel to fix a double free (CVE-2025-4574)
 
 ### 📚 Documentation
 
