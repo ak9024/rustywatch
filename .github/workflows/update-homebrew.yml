@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout homebrew-rustywatch repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           repository: ak9024/homebrew-rustywatch
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}

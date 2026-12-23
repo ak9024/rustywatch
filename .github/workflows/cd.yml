@@ -6,8 +6,24 @@ on:
       - "v*.*.*"
 
 jobs:
+  check-version:
+    name: Check that the tag matches Cargo.toml
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Compare versions
+        run: |
+          crate_version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "$GITHUB_REF_NAME" != "v$crate_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $crate_version"
+            exit 1
+          fi
+
   publish-github:
     name: Publish for ${{ matrix.build.OS }} (${{ matrix.build.TARGET }})
+    needs: check-version
     runs-on: ${{ matrix.build.OS }}
     strategy:
       fail-fast: false
@@ -34,6 +50,9 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
+        with:
+          # git-cliff needs the history since the previous tag for the release notes.
+          fetch-depth: 0
 
       - name: Set the release version
         run: echo "RELEASE_VERSION=${GITHUB_REF:11}" >> $GITHUB_ENV

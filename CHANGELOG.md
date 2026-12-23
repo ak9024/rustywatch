@@ -2,7 +2,128 @@
 
 All notable changes to this project will be documented in this file.
 
-## [unreleased]
+## [0.4.0] - 2026-12-23
+
+### 🚀 Features
+
+- Add integration tests and updates
+- Improve performance with async processing and efficient data structures
+- Enhance monitor UI with theme system and responsive layouts
+- Add interactive init command for configuration setup
+- Add env_file support for loading environment variables (#53)
+- Add auto workdir (#54)
+- Add multi-workspace support to init command (#56)
+- [**breaking**] Watcher builder API, monorepo-aware init, and CI that actually runs the tests (#59)
+
+### 🐛 Bug Fixes
+
+- Improve bin_path resolution to be relative to workspace directory (#55)
+- Stop process::exit from truncating the test suite; docs, lint & fmt cleanup (#57)
+- Watch workspaces whose command never exits (#63)
+
+### 📚 Documentation
+
+- Clean up README badges and formatting
+- Update README with new image and features
+- Add CLAUDE.md with build commands and architecture notes (#58)
+- Document CLI flags, config gotchas and library tuning in README (#60)
+- Move agent instructions to AGENTS.md (#62)
+
+### ⚙️ Miscellaneous Tasks
+
+- *(ci)* Remove commented-out jobs and matrix targets (#61)
+- Move macOS jobs from the retired macos-14 runner to macos-26 (#64)
+
+## [0.3.12] - 2025-04-13
+
+### 🐛 Bug Fixes
+
+- Remove markdown link syntax from URLs in Homebrew workflow
+
+### ⚙️ Miscellaneous Tasks
+
+- Add homebrew formula for rustywatch v0.3.0
+- Add GitHub Actions workflow to update Homebrew formula on release
+- Move homebrew workflow file to workflows directory
+- Add release info step to extract version and tarball details for Homebrew formula
+- Remove unnecessary comment from homebrew workflow file
+
+## [0.3.0] - 2025-04-13
+
+### ⚙️ Miscellaneous Tasks
+
+- *(web)* Add favicon and adjust layout
+- Adjust hero layout components
+- Add process monitoring dashboard with TUI interface
+- Add service tracking to monitor specific processes from rustywatch.yaml config
+
+## [0.2.11] - 2024-10-08
+
+### ⚙️ Miscellaneous Tasks
+
+- Add examples
+- *(benches)* Add benchmark cli
+- *(tests)* Add integration tests
+- Tidy up dependencies
+- *(web)* Refactor web layout
+- *(web)* Fix typo
+- *(web)* Fix ci error
+- Reducing size with remove validation package
+- Fix typo
+
+### Examples
+
+- Add README.md
+
+### Web
+
+- New design of RustyWatch web
+- Adjust content
+- Fix error build astro
+- Uninstall unused deps
+- Adjust gtm source
+- Adjust readme
+- Adjust responsive capability in image gif
+
+## [0.2.10] - 2024-10-05
+
+### 🐛 Bug Fixes
+
+- Resolve error reload
+
+## [0.2.9] - 2024-10-04
+
+### 📚 Documentation
+
+- Update readme
+
+### ⚙️ Miscellaneous Tasks
+
+- Remove timeout in notify
+- Refactor module config
+- Change warn! to info
+- Change type cli --cmd from string to array
+- *(web)* Adjust reference.md
+
+### Release
+
+- V0.2.9
+
+### Web
+
+- Update asciinema
+
+## [0.2.8] - 2024-10-03
+
+### 🚜 Refactor
+
+- Simplify main.rs
+- Simplify naming convention
+- Simplify naming convention in mod/config
+
+### 📚 Documentation
+
+- Update readme
 
 ### ⚙️ Miscellaneous Tasks
 
